@@ -1,3 +1,4 @@
 *.asp
 *.mdb
 *.zip
+.claude/settings.local.json
