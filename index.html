@@ -150,6 +150,17 @@ mark{background:#FFE08A;color:inherit;border-radius:3px;padding:0 1px}
   background-image:radial-gradient(circle at 7.5px 50%,#fff 5.5px,transparent 6px)}
 .tg[aria-pressed="true"]{color:var(--ink)}
 .tg[aria-pressed="true"]::before{background-color:var(--ncku);background-image:radial-gradient(circle at 18.5px 50%,#fff 5.5px,transparent 6px)}
+.tg:disabled{opacity:.5;cursor:default}
+/* FPS 監測（左下角，可由「FPS」開關顯示） */
+.perf{align-self:flex-start;display:grid;grid-template-columns:auto auto;column-gap:10px;row-gap:1px;align-items:baseline;padding:7px 11px 8px;border-radius:12px;background:rgba(43,30,28,.78);color:#F6EDE4;font-size:11.5px;line-height:1.45;font-variant-numeric:tabular-nums;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.perf[hidden]{display:none}
+.perf .pf-fps{grid-row:span 3;font-family:var(--latin);font-weight:600;font-size:26px;line-height:1;color:#9BE29B}
+.perf .pf-fps small{display:block;font-size:10px;font-weight:500;letter-spacing:.08em;color:#CDBFB4}
+.perf.warn .pf-fps{color:#FFD86B}.perf.bad .pf-fps{color:#FF8E7E}
+.perf button{border:0;padding:0;background:none;color:#FFD9A8;font:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.pnote{align-self:flex-start;max-width:300px;padding:7px 12px;border-radius:12px;background:rgba(43,30,28,.82);color:#FFF4E6;font-size:12.5px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;pointer-events:none}
+.pnote.on{opacity:1;transform:none}
+.pnote:empty{display:none}
 .legend{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px}
 .legend::-webkit-scrollbar{display:none}
 .lg{flex:none;border:0;text-align:left;border-radius:16px;padding:8px 13px 9px 11px;background:var(--paper);box-shadow:var(--clay-shadow);display:grid;grid-template-columns:auto 1fr;column-gap:9px;align-items:center;transition:transform .15s,opacity .2s}
@@ -697,6 +708,13 @@ details.shop .chip.more{background:transparent;color:var(--ink-2)}
   </div>
   <div class="sres" id="sres" hidden></div>
   <div class="dock" id="dock">
+    <div class="pnote" id="pnote" role="status" aria-live="polite"></div>
+    <div class="perf" id="perf" hidden aria-label="效能監測">
+      <div class="pf-fps"><span id="pf-fps">--</span><small>FPS</small></div>
+      <span id="pf-ms">-- ms</span>
+      <span id="pf-dc">-- 次繪製 · -- 三角形</span>
+      <span>畫質 <button type="button" id="pf-q" title="點一下切換畫質">--</button> · 光暈 <b id="pf-fx">--</b></span>
+    </div>
     <div class="shift" id="shift" role="group" aria-label="班別光線">
       <button data-shift="day" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>白班</button>
       <button data-shift="eve" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 16a7 7 0 0 1 14 0"/><path d="M2.5 19.5h19M12 4.5v2.5M4.6 8.6l1.7 1.7M19.4 8.6l-1.7 1.7"/></svg>小夜</button>
@@ -707,6 +725,8 @@ details.shop .chip.more{background:transparent;color:var(--ink-2)}
       <button class="tg" id="tg-arcs" aria-pressed="false">協作線</button>
       <button class="tg" id="tg-spin" aria-pressed="true">自轉</button>
       <button class="tg" id="tg-sound" aria-pressed="false" title="海浪與環境音效">音效</button>
+      <button class="tg" id="tg-fx" aria-pressed="true" title="小夜、大夜的燈塔、窗戶、路燈光暈">特效</button>
+      <button class="tg" id="tg-fps" aria-pressed="false" title="在左下角顯示每秒畫格數（FPS）">FPS</button>
     </div>
     <div class="legend" id="legend" aria-label="主題篩選"></div>
   </div>
@@ -790,6 +810,13 @@ details.shop .chip.more{background:transparent;color:var(--ink-2)}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<!-- 後製特效（bloom 光暈）：與 three.js 同為 r128 的 examples/js，載入失敗時自動停用特效 -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1446,6 +1473,161 @@ if (!renderer) {
   $('#app').appendChild(f);
   $('#istatus-t').textContent = '3D 無法載入，可改用清單瀏覽';
   $('#istatus').classList.add('done');
+  $('#tg-fx').hidden = $('#tg-fps').hidden = true;
+}
+
+/* ───────── 效能與特效（依 threejs-performance／threejs-postprocessing Skill，改寫為 r128 全域版） ─────────
+   畫質分級：依顯示卡自動選起始等級；FPS 連續 5 秒低於 30 時，先關光暈、再逐級降畫質（不會自動調回）。 */
+const QUALITY = [
+  {name:'高',   pr:2,    shadow:2048, every:1},
+  {name:'中',   pr:1.25, shadow:2048, every:1},
+  {name:'省電', pr:1,    shadow:1024, every:2},   // 陰影貼圖減半、隔一幀才更新
+  {name:'低',   pr:1,    shadow:0},              // 關閉陰影
+  {name:'最低', pr:.75,  shadow:0}
+];
+// 光暈參數：th＝亮度門檻，高於 1.0（白色看板、受光牆面最多到 1.0，不會發光）；
+// boost＝燈光 emissive 乘數，把窗戶、燈塔、路燈推到 1 以上（HDR 緩衝），輸出時再依最亮色版等比縮回，顏色不會變白；beam＝燈塔光束乘數
+const FX_SHIFT = {eve:{th:1.05, boost:2.2, beam:1.6, str:.5}, night:{th:1.05, boost:1.8, beam:1.5, str:.7}};
+const FX = {ok:false, on:false, k:0, th:1, bmul:1, beamMul:1, str:0, boost:1, beam:1, composer:null, bloom:null, autoOff:false};
+const PERF = {level:1, base:1, auto:true, sun:null, gpu:'', show:false, frame:0, t0:0, n:0, fps:0, hist:[], hold:6, calls:0, tris:0};
+
+function perfDetect(){
+  let g = '';
+  try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); g = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) {}
+  PERF.gpu = g;
+  if (/SwiftShader|llvmpipe|Software|Basic Render/i.test(g)) return 3;
+  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 2;
+  if (/NVIDIA|GeForce|RTX|GTX|Quadro|Radeon (RX|Pro)|Apple M\d/i.test(g)) return 0;
+  return 1;   // Intel 內建顯示卡（院內 i5 電腦）與其他未知裝置：中
+}
+function perfApply(level){
+  level = Math.max(0, Math.min(QUALITY.length - 1, level));
+  const Q = QUALITY[level]; PERF.level = level;
+  if (FX.composer && FX.msaa !== (level === 0)){   // 跨過「高」時重建 composer（換掉／加上多重取樣緩衝）
+    FX.composer.renderTarget1.dispose(); FX.composer.renderTarget2.dispose(); FX.bloom.dispose(); FX.composer = FX.bloom = null;
+  }
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr));
+  if (FX.composer){ FX.composer.setPixelRatio(renderer.getPixelRatio()); FX.composer.setSize(innerWidth, innerHeight); }
+  const sun = PERF.sun;
+  if (sun){
+    const want = Q.shadow > 0;
+    if (sun.castShadow !== want) sun.castShadow = want;   // 開關陰影會讓 shader 重新編譯一次
+    if (want && sun.shadow.mapSize.x !== Q.shadow){ sun.shadow.mapSize.set(Q.shadow, Q.shadow); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    renderer.shadowMap.autoUpdate = !want || (Q.every || 1) === 1;
+    renderer.shadowMap.needsUpdate = true;
+  }
+  PERF.hold = 4; PERF.hist.length = 0;
+  perfPanel();
+}
+function fxSupported(){
+  if (!THREE.EffectComposer || !THREE.RenderPass || !THREE.ShaderPass || !THREE.UnrealBloomPass || !THREE.CopyShader) return false;
+  const ex = renderer.extensions;
+  return renderer.capabilities.isWebGL2 ? ex.has('EXT_color_buffer_float') : (ex.has('OES_texture_half_float') && ex.has('EXT_color_buffer_half_float'));
+}
+function fxBuild(){
+  const W = innerWidth, H = innerHeight, pr = renderer.getPixelRatio();
+  const opt = {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, type:THREE.HalfFloatType};
+  // composer 的緩衝預設沒有 MSAA；只有「高」畫質（獨立顯示卡）改用 4× 多重取樣緩衝。
+  // 實測 Intel UHD 內建顯示卡上，多重取樣的 HDR 緩衝讓光暈多花約 10 ms／幀，因此「中」以下用一般緩衝。
+  const ms = PERF.level === 0 && renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget;
+  const rt = ms ? new THREE.WebGLMultisampleRenderTarget(W*pr, H*pr, opt) : new THREE.WebGLRenderTarget(W*pr, H*pr, opt);
+  if (ms) rt.samples = 4;
+  const composer = new THREE.EffectComposer(renderer, rt);
+  composer.setPixelRatio(pr); composer.setSize(W, H);
+  composer.addPass(new THREE.RenderPass(scene, camera));
+  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(W, H), .7, .4, 1.05);
+  // 原本以 AdditiveBlending 疊回會把 alpha 一起加滿、蓋掉畫布後面的 CSS 天空：改成只加顏色、保留原 alpha
+  Object.assign(bloom.materialCopy, {blending:THREE.CustomBlending, blendEquation:THREE.AddEquation, blendSrc:THREE.OneFactor, blendDst:THREE.OneFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor});
+  composer.addPass(bloom);
+  const out = new THREE.ShaderPass({uniforms:{tDiffuse:{value:null}}, vertexShader:THREE.CopyShader.vertexShader,
+    // 超過 1 的燈光依最亮色版等比縮回（保留原本色相，不會被截成白色）；背景透明處以光暈亮度當 alpha，疊在 CSS 天空上
+    fragmentShader:'uniform sampler2D tDiffuse; varying vec2 vUv;\nvoid main(){ vec4 c = texture2D(tDiffuse, vUv); c.rgb = max(c.rgb, 0.0); float m = max(c.r, max(c.g, c.b)); c.rgb /= max(1.0, m); gl_FragColor = vec4(c.rgb, max(c.a, min(m, 1.0))); }'});
+  out.needsSwap = false;   // 只讀不回寫：第二張緩衝永遠不會配置到 GPU
+  composer.addPass(out);
+  FX.composer = composer; FX.bloom = bloom; FX.msaa = !!ms;
+}
+/* 取代原本的 renderer.render(scene, camera) */
+function perfRender(dt, now){
+  const Q = QUALITY[PERF.level];
+  const T = FX.ok && S.fx && S.shift !== 'day' ? FX_SHIFT[S.shift] : null, e = Math.min(1, dt*2.2);   // 白班不開
+  FX.k += ((T ? 1 : 0) - FX.k)*e; if (!T && FX.k < .02) FX.k = 0;
+  if (T){ FX.th += (T.th - FX.th)*e; FX.bmul += (T.boost - FX.bmul)*e; FX.beamMul += (T.beam - FX.beamMul)*e; FX.str += (T.str - FX.str)*e; }
+  FX.boost = 1 + (FX.bmul - 1)*FX.k; FX.beam = 1 + (FX.beamMul - 1)*FX.k;
+  if (Q.shadow && Q.every > 1) renderer.shadowMap.needsUpdate = PERF.frame % Q.every === 0;
+  renderer.info.reset();
+  if (FX.k > 0){
+    if (!FX.composer) fxBuild();
+    FX.bloom.strength = FX.str*FX.k; FX.bloom.threshold = FX.th;
+    FX.composer.render(dt); FX.on = true;
+  } else { renderer.render(scene, camera); FX.on = false; }
+  perfTick(now);
+}
+function perfTick(now){
+  PERF.frame++; PERF.n++;
+  if (PERF.last) PERF.gap = Math.max(PERF.gap || 0, now - PERF.last); PERF.last = now;
+  if (!PERF.t0){ PERF.t0 = now; PERF.n = 0; PERF.gap = 0; return; }
+  const el = now - PERF.t0; if (el < 1000) return;
+  PERF.fps = PERF.n*1000/el; PERF.calls = renderer.info.render.calls; PERF.tris = renderer.info.render.triangles;
+  const gap = PERF.gap; PERF.n = 0; PERF.t0 = now; PERF.gap = 0;
+  if (gap > 2500 || document.hidden) PERF.hist.length = 0;   // 分頁切走或單次長時間卡住：這一秒不列入判斷
+  else if (PERF.hold > 0) PERF.hold--;
+  else if (PERF.auto){
+    PERF.hist.push(PERF.fps); if (PERF.hist.length > 5) PERF.hist.shift();
+    if (PERF.hist.length === 5 && PERF.hist.every(f => f < 30)) perfDowngrade();
+  }
+  perfPanel();
+}
+function perfDowngrade(){
+  PERF.hist.length = 0;
+  if (FX.on && S.fx){ fxSet(false, true); PERF.hold = 4; perfNote('畫面有點慢，已自動關閉「特效」光暈。'); return; }
+  if (PERF.level < QUALITY.length - 1){ perfApply(PERF.level + 1); perfNote(`畫面有點慢，畫質已自動調為「${QUALITY[PERF.level].name}」。`); }
+}
+function fxSet(on, auto){
+  S.fx = !!on && FX.ok; FX.autoOff = !!auto && !on;
+  $('#tg-fx').setAttribute('aria-pressed', String(S.fx));
+  if (!auto) try { localStorage.setItem('isles_fx', S.fx ? '1' : '0'); } catch (e) {}
+  if (S.fx) PERF.hold = Math.max(PERF.hold, 3);
+  perfPanel();
+}
+let pnoteTimer = 0;
+function perfNote(msg){
+  const n = $('#pnote'); n.textContent = msg; requestAnimationFrame(() => n.classList.add('on'));
+  clearTimeout(pnoteTimer); pnoteTimer = setTimeout(() => { n.classList.remove('on'); setTimeout(() => { if (!n.classList.contains('on')) n.textContent = ''; }, 300); }, 5000);
+}
+const fmtTri = n => n >= 1e6 ? (n/1e6).toFixed(2) + 'M' : n >= 1e3 ? Math.round(n/1e3) + 'K' : String(n);
+function perfPanel(){
+  if (!PERF.show) return;
+  const f = PERF.fps;
+  $('#pf-fps').textContent = f ? Math.round(f) : '--';
+  $('#pf-ms').textContent = f ? (1000/f).toFixed(1) + ' ms／幀' : '-- ms';
+  $('#pf-dc').textContent = `${fmt(PERF.calls)} 次繪製 · ${fmtTri(PERF.tris)} 三角形`;
+  $('#pf-q').textContent = QUALITY[PERF.level].name + (PERF.auto ? '（自動）' : '');
+  $('#pf-fx').textContent = !FX.ok ? '不支援' : !S.fx ? (FX.autoOff ? '已自動關閉' : '關') : S.shift === 'day' ? '白班不開' : '開';
+  const p = $('#perf'); p.classList.toggle('bad', f > 0 && f < 30); p.classList.toggle('warn', f >= 30 && f < 50);
+  p.title = `GPU：${PERF.gpu || '未知'}｜像素比 ${renderer.getPixelRatio().toFixed(2)}`;
+}
+function perfInit(){
+  renderer.info.autoReset = false;   // 一幀可能 render 多次（composer），自己在每幀開頭歸零
+  FX.ok = fxSupported();
+  let fxPref = null; try { fxPref = localStorage.getItem('isles_fx'); PERF.show = localStorage.getItem('isles_fps') === '1'; } catch (e) {}
+  PERF.base = perfDetect();
+  let qp = null; try { qp = new URLSearchParams(location.search).get('q'); } catch (e) {}   // ?q=0～4 固定畫質（測試用，不自動調整）
+  if (qp !== null && QUALITY[+qp]){ PERF.auto = false; perfApply(+qp); } else perfApply(PERF.base);
+  PERF.hold = 6;   // 開場掉落動畫與 shader 編譯期間不判斷
+  S.fx = FX.ok && (fxPref !== null ? fxPref === '1' : PERF.base <= 1);
+  const fb = $('#tg-fx'); fb.setAttribute('aria-pressed', String(S.fx));
+  if (!FX.ok){ fb.disabled = true; fb.title = '這台裝置或目前網路無法使用光暈特效'; }
+  fb.addEventListener('click', () => { fxSet(!S.fx, false); if (S.fx && S.shift === 'day') perfNote('光暈只在小夜、大夜出現。'); });
+  const pb = $('#tg-fps'), pp = $('#perf');
+  const showPerf = on => { PERF.show = on; pp.hidden = !on; pb.setAttribute('aria-pressed', String(on)); try { localStorage.setItem('isles_fps', on ? '1' : '0'); } catch (e) {} perfPanel(); };
+  pb.addEventListener('click', () => showPerf(!PERF.show)); showPerf(PERF.show);
+  $('#pf-q').addEventListener('click', () => {   // 自動 → 高 → 中 → 省電 → 低 → 最低 → 自動
+    if (PERF.auto){ PERF.auto = false; perfApply(0); }
+    else if (PERF.level < QUALITY.length - 1) perfApply(PERF.level + 1);
+    else { PERF.auto = true; perfApply(PERF.base); }
+  });
+  addEventListener('resize', () => { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY[PERF.level].pr)); if (FX.composer){ FX.composer.setPixelRatio(renderer.getPixelRatio()); FX.composer.setSize(innerWidth, innerHeight); } });
+  document.addEventListener('visibilitychange', () => { PERF.t0 = PERF.last = 0; PERF.hist.length = 0; });
 }
 
 const tiles = [];      // all tiles
@@ -1475,7 +1657,7 @@ function build3D(){
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {left:-13.2, right:13.2, top:13.2, bottom:-13.2, near:2, far:60});
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025;
-  scene.add(sun);
+  scene.add(sun); PERF.sun = sun;
 
   const P = {
     cream:'#FBF0DF', white:'#FFFDF8', ncku:'#B53A4A', window:'#7F9DC6', warmwin:'#F3CF84', wood:'#B9835A',
@@ -1536,7 +1718,7 @@ function build3D(){
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.computeBoundingSphere();
-      const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; root.add(mesh);
+      const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; mesh.userData.merged = true; root.add(mesh);
     }
   }
 
@@ -2516,7 +2698,8 @@ function build3D(){
   };
   const glowMats = [[P.window,'#FFC56A'],[P.warmwin,'#FFC56A'],['#9CC3E4','#FFD58A'],['#7FD1C9','#FFD58A'],['#E8EEF9','#FFD58A'],['#DCCFBD','#FFC56A'],
     ['#BFA98A','#FFC56A'],['#7F9DC6','#FFC56A'],['#FFE9A6','#FFE08A'],['#E2444E','#FF4D4D'],['#FFD66C','#FFD66C'],['#F3EBDD','#FFD58A'],['#9CC7E8','#FFD58A']]
-    .map(([c, e]) => { const m = mat(c); m.emissive = new THREE.Color(e); m.emissiveIntensity = 0; return m; });
+    .map(([c, e]) => { const m = mat(c); m.emissive = new THREE.Color(e); m.emissiveIntensity = 0; m.userData.bloom = c !== '#9CC7E8'; return m; });   // 光暈對象：窗戶、燈塔燈、路燈、燈籠（不含天橋欄杆）
+  const beamCol = new THREE.Color('#FFF1B5');
   const tc = new THREE.Color(), tv = new THREE.Vector3(); let glow = 0;
   anims.push((t, dt) => {
     const L = SH[S.shift] || SH.day, k = Math.min(1, dt*2.2);
@@ -2524,8 +2707,8 @@ function build3D(){
     hemi.intensity += (L.hi - hemi.intensity)*k; amb.intensity += (L.amb - amb.intensity)*k;
     sun.color.lerp(tc.set(L.sun), k); sun.intensity += (L.si - sun.intensity)*k; sun.position.lerp(tv.set(...L.pos), k);
     water.material.color.lerp(tc.set(L.water), k);
-    glow += (L.glow - glow)*k; glowMats.forEach(m => m.emissiveIntensity = glow*.9);
-    if (beamMat) beamMat.opacity += (L.beam - beamMat.opacity)*k;
+    glow += (L.glow - glow)*k; glowMats.forEach(m => m.emissiveIntensity = glow*.9*(m.userData.bloom ? FX.boost : 1));
+    if (beamMat){ beamMat.opacity += (L.beam - beamMat.opacity)*k; beamMat.color.copy(beamCol).multiplyScalar(FX.beam); }
   });
 
   /* ── 希望與展望之橋: sky bridge + free shuttle from the station ── */
@@ -2699,9 +2882,9 @@ function build3D(){
   if (HALLOWEEN){
     const TY = -1.97;
     const faceMat = new THREE.MeshStandardMaterial({color:'#FFD36B', emissive:new THREE.Color('#FFB43C'), emissiveIntensity:.35, roughness:.6});
-    anims.push(() => { faceMat.emissiveIntensity = .35 + glow*1.1; });
+    anims.push(() => { faceMat.emissiveIntensity = (.35 + glow*1.1)*FX.boost; });
     const lanternMat = new THREE.MeshStandardMaterial({color:'#FFE6A0', emissive:new THREE.Color('#FFC25A'), emissiveIntensity:.3, roughness:.6});
-    anims.push(t => { lanternMat.emissiveIntensity = .3 + glow*(1 + Math.sin(t*3)*.15); });
+    anims.push(t => { lanternMat.emissiveIntensity = (.3 + glow*(1 + Math.sin(t*3)*.15))*FX.boost; });
     const capMat = mat(P.white);
     /* friendly jack-o'-lantern: ribbed body, round eyes, soft smile, rosy cheeks */
     function pumpkin(g, x, z, s=1, ry=0, o={}){
@@ -2930,15 +3113,22 @@ function build3D(){
   }
   const newAgent = (obj, tile, o={}) => Object.assign({obj, tile, a:Math.random()*Math.PI*2, ta:0, next:null, br:null, state:'wait', t:Math.random()*2, u:0, ph:Math.random()*6, roam:.8, speed:.42, moving:false}, o);
 
-  /* island nurses: one vertex-coloured body each + instanced legs */
-  const walkers = [];
+  /* island nurses: bodies drawn as one InstancedMesh per style (was one mesh + one shadow draw per nurse) + instanced legs */
+  const walkers = [], styleSets = STYLES.map(() => []);
   tiles.forEach((tl, ti) => {
     for (let k=0;k<4;k++){
-      const st = STYLES[(ti*4 + k) % STYLES.length];
-      const m = new THREE.Mesh(walkerGeo(st), vcMat); m.castShadow = true; m.scale.setScalar(.8); m.visible = false; scene.add(m);
-      const ag = newAgent(m, tl, {a:k*Math.PI/2 + ti, color:new THREE.Color(st[0] === '#FFFDF8' ? '#F1EEE9' : st[0])});
-      walkers.push(ag);
+      const si = (ti*4 + k) % STYLES.length, st = STYLES[si];
+      const m = new THREE.Object3D(); m.scale.setScalar(.8); m.visible = false;   // 只記位置的代理物件，不進場景
+      const ag = newAgent(m, tl, {a:k*Math.PI/2 + ti, color:new THREE.Color(st[0] === '#FFFDF8' ? '#F1EEE9' : st[0]), slot:styleSets[si].length});
+      styleSets[si].push(ag); walkers.push(ag);
     }
+  });
+  const bodies = [];
+  styleSets.forEach((list, si) => {
+    if (!list.length) return;
+    const im = new THREE.InstancedMesh(walkerGeo(STYLES[si]), vcMat, list.length);
+    im.castShadow = true; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im);
+    list.forEach(ag => ag.im = im); bodies.push(im);
   });
   const legGeo = (() => {
     const parts = [[cylG(.024, .026, .065, 6).rotateX(Math.PI), '#FFFFFF'], [new THREE.SphereGeometry(.032, 6, 5).scale(1, .62, 1.3).translate(0, -.043, .012), '#8A5A4A']];
@@ -2959,8 +3149,9 @@ function build3D(){
       agentStep(w, dt);
       const m = w.obj, sc = .8;
       if (S.photo && (w.tile === hubT || (w.next === hubT && w.u > .6))) m.visible = false;
-      if (!m.visible){ dmy.scale.setScalar(0); dmy.updateMatrix(); legs.setMatrixAt(k*2, dmy.matrix); legs.setMatrixAt(k*2 + 1, dmy.matrix); return; }
+      if (!m.visible){ dmy.scale.setScalar(0); dmy.updateMatrix(); legs.setMatrixAt(k*2, dmy.matrix); legs.setMatrixAt(k*2 + 1, dmy.matrix); w.im.setMatrixAt(w.slot, dmy.matrix); return; }
       if (w.moving) m.position.y += Math.abs(Math.sin(t*9 + w.ph))*.012;
+      m.updateMatrix(); w.im.setMatrixAt(w.slot, m.matrix);
       const yaw = m.rotation.y, cy = Math.cos(yaw), sy = Math.sin(yaw), sw = w.moving ? Math.sin(t*9 + w.ph)*.55 : 0;
       [-1, 1].forEach((sd, q) => {
         const ox = sd*.038*sc;
@@ -2970,6 +3161,7 @@ function build3D(){
       });
     });
     legs.instanceMatrix.needsUpdate = true;
+    for (const b of bodies) b.instanceMatrix.needsUpdate = true;
   });
 
   /* visitor-made characters */
@@ -3003,6 +3195,41 @@ function build3D(){
       c.n.userData.arms.forEach((a, k) => { a.rotation.z = k ? -.15 : .15; a.rotation.x = a.userData.holding ? -.7 : c.tok.visible ? -1.1 : sw*(k ? -.5 : .5); });
       c.n.userData.legs.forEach((l, k) => { l.rotation.x = sw*(k ? .55 : -.55); });
     }
+  });
+
+  /* ── 效能（threejs-performance：合併靜態幾何）：mergeStatic 已把每座島／橋／船依「材質」合併，
+        但每種顏色仍是一次繪製（外加一次陰影繪製）。這裡把同一個群組裡、只有顏色不同的一般材質
+        併成一個頂點色 mesh；會動的群組（自轉、上下浮動）整組一起動，所以組內零件一樣可以合併。
+        會發光、透明、貼圖或自訂的材質，以及帶有動作資料（手臂、腳）的群組都維持原樣。 ── */
+  const plainMats = new Set(Object.values(MATS)); glowMats.forEach(m => plainMats.delete(m));
+  const vcMats = [false, true].map(flat => new THREE.MeshStandardMaterial({vertexColors:true, roughness:.86, metalness:0, flatShading:flat}));
+  const plainKeys = k => k === 'dynamic' || k === 'merged';
+  const vcGroups = [];
+  scene.updateMatrixWorld(true);
+  scene.traverse(p => { if (p !== scene && !p.isMesh && Object.keys(p.userData).every(plainKeys)) vcGroups.push(p); });
+  vcGroups.forEach(p => {
+    const sets = new Map();
+    p.children.forEach(o => {
+      if (!o.isMesh || o.isInstancedMesh || o.children.length || o.userData.keep || !o.visible || !plainMats.has(o.material) || !o.geometry.attributes.normal) return;
+      const key = (o.material.flatShading ? 1 : 0) + '|' + o.castShadow + '|' + o.receiveShadow;
+      if (!sets.has(key)) sets.set(key, []); sets.get(key).push(o);
+    });
+    sets.forEach((list, key) => {
+      if (list.length < 2) return;
+      const gs = list.map(o => { o.updateMatrix(); const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrix); return [g, o.material.color]; });
+      let n = 0; gs.forEach(([g]) => n += g.attributes.position.count);
+      const pos = new Float32Array(n*3), nor = new Float32Array(n*3), col = new Float32Array(n*3); let off = 0;
+      gs.forEach(([g, c]) => { const m = g.attributes.position.count;
+        pos.set(g.attributes.position.array, off*3); nor.set(g.attributes.normal.array, off*3);
+        for (let i=0;i<m;i++){ col[(off+i)*3] = c.r; col[(off+i)*3+1] = c.g; col[(off+i)*3+2] = c.b; }
+        off += m; g.dispose(); });
+      list.forEach(o => { p.remove(o); if (o.userData.merged) o.geometry.dispose(); });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.computeBoundingSphere();
+      const [fl, cs, rs] = key.split('|');
+      const mesh = new THREE.Mesh(geo, vcMats[+fl]); mesh.castShadow = cs === 'true'; mesh.receiveShadow = rs === 'true'; mesh.userData.merged = true; p.add(mesh);
+    });
   });
   G = {P};
 }
@@ -4176,6 +4403,7 @@ if (SFX.want) addEventListener('pointerdown', function first(){ removeEventListe
 /* ───────── run ───────── */
 if (renderer){
   build3D();
+  perfInit();
   tmpV = new THREE.Vector3();
   makeLabels();
   chLoad().forEach(cfg => chAdd(cfg));
@@ -4328,7 +4556,7 @@ if (renderer){
     if (Math.abs(shift.x) > .5 || Math.abs(shift.y) > .5) camera.setViewOffset(innerWidth, innerHeight, shift.x, shift.y, innerWidth, innerHeight);
     else if (camera.view && camera.view.enabled) camera.clearViewOffset();
 
-    renderer.render(scene, camera);
+    perfRender(dt, now);   // 原 renderer.render(scene, camera)；小夜／大夜開光暈時改走 EffectComposer
     updateLabels();
   }
   requestAnimationFrame(loop);
